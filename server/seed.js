@@ -61,30 +61,32 @@ const DECKS = [
 ]
 
 /** Populate sample decks when the database is empty. */
-export function seedDatabase(db) {
-  const existing = db.prepare('SELECT COUNT(*) AS n FROM decks').get().n
+export async function seedDatabase(db) {
+  const existing = (await db.prepare('SELECT COUNT(*) AS n FROM decks').get()).n
   if (existing > 0) return false
 
   const now = Date.now()
-  const insertDeck = db.prepare(
-    'INSERT INTO decks (id, title, description, course_code, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
-  )
-  const insertCard = db.prepare(
-    `INSERT INTO cards (id, deck_id, front, back, tags, ease, interval_days, reps, lapses, due_at, created_at)
-     VALUES (?, ?, ?, ?, ?, 2.5, 0, 0, 0, ?, ?)`,
-  )
 
-  db.transaction(() => {
-    DECKS.forEach((deck, deckIndex) => {
+  await db.transaction(async (tx) => {
+    const txInsertDeck = tx.prepare(
+      'INSERT INTO decks (id, title, description, course_code, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+    )
+    const txInsertCard = tx.prepare(
+      `INSERT INTO cards (id, deck_id, front, back, tags, ease, interval_days, reps, lapses, due_at, created_at)
+       VALUES (?, ?, ?, ?, ?, 2.5, 0, 0, 0, ?, ?)`,
+    )
+    for (let deckIndex = 0; deckIndex < DECKS.length; deckIndex += 1) {
+      const deck = DECKS[deckIndex]
       const deckId = randomUUID()
-      insertDeck.run(deckId, deck.title, deck.description, deck.courseCode, now, now)
-      deck.cards.forEach((card, cardIndex) => {
+      await txInsertDeck.run(deckId, deck.title, deck.description, deck.courseCode, now, now)
+      for (let cardIndex = 0; cardIndex < deck.cards.length; cardIndex += 1) {
+        const card = deck.cards[cardIndex]
         // Stagger due dates so the queue is not one giant wall of cards.
         const dueAt = deckIndex < 2 ? now - (deck.cards.length - cardIndex) * 60_000 : now + (cardIndex + 1) * DAY_MS
-        insertCard.run(randomUUID(), deckId, card.front, card.back, card.tags ?? null, dueAt, now)
-      })
-    })
-  })()
+        await txInsertCard.run(randomUUID(), deckId, card.front, card.back, card.tags ?? null, dueAt, now)
+      }
+    }
+  })
 
   return true
 }
