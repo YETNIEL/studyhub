@@ -63,7 +63,6 @@ const DECKS = [
 /** Populate sample decks when the database is empty. */
 export function seedDatabase(db) {
   const existing = db.prepare('SELECT COUNT(*) AS n FROM decks').get().n
-
   if (existing > 0) return false
 
   const now = Date.now()
