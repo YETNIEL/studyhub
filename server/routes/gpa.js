@@ -18,9 +18,9 @@ const toCourse = (row) => ({
   gradePoint: gradePoint(row.grade),
 })
 
-function readSemesters(db) {
-  const semesters = db.prepare('SELECT * FROM semesters ORDER BY year DESC, term ASC, created_at ASC').all()
-  const courses = db.prepare('SELECT * FROM courses ORDER BY code ASC').all()
+async function readSemesters(db) {
+  const semesters = await db.prepare('SELECT * FROM semesters ORDER BY year DESC, term ASC, created_at ASC').all()
+  const courses = await db.prepare('SELECT * FROM courses ORDER BY code ASC').all()
   const bySemester = new Map()
   for (const course of courses) {
     const list = bySemester.get(course.semester_id) ?? []
@@ -62,56 +62,58 @@ function requireGrade(value) {
 export function gpaRouter(db) {
   const router = Router()
 
-  router.get('/', (_req, res) => {
-    res.json(readSemesters(db))
+  router.get('/', async (_req, res) => {
+    res.json(await readSemesters(db))
   })
 
-  router.post('/semesters', (req, res) => {
+  router.post('/semesters', async (req, res) => {
     const name = requireString(req.body?.name, 'name', { max: 80 })
     const year = requireNumber(req.body?.year, 'year', { min: 2000, max: 2100, fallback: new Date().getFullYear() })
     const term = requireString(req.body?.term ?? 'Semester 1', 'term', { max: 30 })
     const semester = { id: randomUUID(), name, year, term, created_at: Date.now() }
-    db.prepare('INSERT INTO semesters (id, name, year, term, created_at) VALUES (@id, @name, @year, @term, @created_at)').run(semester)
-    res.status(201).json(readSemesters(db))
+    await db.prepare('INSERT INTO semesters (id, name, year, term, created_at) VALUES (@id, @name, @year, @term, @created_at)').run(semester)
+    res.status(201).json(await readSemesters(db))
   })
 
-  router.delete('/semesters/:id', (req, res) => {
-    const semester = db.prepare('SELECT id FROM semesters WHERE id = ?').get(req.params.id)
+  router.delete('/semesters/:id', async (req, res) => {
+    const semester = await db.prepare('SELECT id FROM semesters WHERE id = ?').get(req.params.id)
     if (!semester) throw notFound('Semester not found')
-    db.prepare('DELETE FROM semesters WHERE id = ?').run(semester.id)
+    // See decks.js: do not rely on ON DELETE CASCADE on the hosted database.
+    await db.prepare('DELETE FROM courses WHERE semester_id = ?').run(semester.id)
+    await db.prepare('DELETE FROM semesters WHERE id = ?').run(semester.id)
     res.status(204).end()
   })
 
-  router.post('/courses', (req, res) => {
+  router.post('/courses', async (req, res) => {
     const semesterId = requireString(req.body?.semesterId, 'semesterId', { max: 64 })
-    if (!db.prepare('SELECT id FROM semesters WHERE id = ?').get(semesterId)) throw notFound('Semester not found')
+    if (!(await db.prepare('SELECT id FROM semesters WHERE id = ?').get(semesterId))) throw notFound('Semester not found')
     const code = requireString(req.body?.code, 'code', { max: 16 })
     const title = optionalString(req.body?.title, 'title', { max: 120 })
     const credits = requireNumber(req.body?.credits, 'credits', { min: 0, max: 30 })
     const grade = requireGrade(req.body?.grade)
 
     const course = { id: randomUUID(), semester_id: semesterId, code, title, credits, grade, created_at: Date.now() }
-    db.prepare(
+    await db.prepare(
       'INSERT INTO courses (id, semester_id, code, title, credits, grade, created_at) VALUES (@id, @semester_id, @code, @title, @credits, @grade, @created_at)',
     ).run(course)
-    res.status(201).json(readSemesters(db))
+    res.status(201).json(await readSemesters(db))
   })
 
-  router.patch('/courses/:id', (req, res) => {
-    const existing = db.prepare('SELECT * FROM courses WHERE id = ?').get(req.params.id)
+  router.patch('/courses/:id', async (req, res) => {
+    const existing = await db.prepare('SELECT * FROM courses WHERE id = ?').get(req.params.id)
     if (!existing) throw notFound('Course not found')
     const code = req.body?.code === undefined ? existing.code : requireString(req.body.code, 'code', { max: 16 })
     const title = req.body?.title === undefined ? existing.title : optionalString(req.body.title, 'title', { max: 120 })
     const credits = req.body?.credits === undefined ? existing.credits : requireNumber(req.body.credits, 'credits', { min: 0, max: 30 })
     const grade = req.body?.grade === undefined ? existing.grade : requireGrade(req.body.grade)
-    db.prepare('UPDATE courses SET code = ?, title = ?, credits = ?, grade = ? WHERE id = ?').run(code, title, credits, grade, existing.id)
-    res.json(readSemesters(db))
+    await db.prepare('UPDATE courses SET code = ?, title = ?, credits = ?, grade = ? WHERE id = ?').run(code, title, credits, grade, existing.id)
+    res.json(await readSemesters(db))
   })
 
-  router.delete('/courses/:id', (req, res) => {
-    const existing = db.prepare('SELECT id FROM courses WHERE id = ?').get(req.params.id)
+  router.delete('/courses/:id', async (req, res) => {
+    const existing = await db.prepare('SELECT id FROM courses WHERE id = ?').get(req.params.id)
     if (!existing) throw notFound('Course not found')
-    db.prepare('DELETE FROM courses WHERE id = ?').run(existing.id)
+    await db.prepare('DELETE FROM courses WHERE id = ?').run(existing.id)
     res.status(204).end()
   })
 

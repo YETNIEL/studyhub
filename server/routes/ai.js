@@ -23,7 +23,7 @@ export function aiRouter(db) {
 
     let context = ''
     if (cardId) {
-      const card = db.prepare('SELECT front, back FROM cards WHERE id = ?').get(cardId)
+      const card = await db.prepare('SELECT front, back FROM cards WHERE id = ?').get(cardId)
       if (card) context = `Card front: ${card.front}\nCard back: ${card.back}\n\n`
     }
 

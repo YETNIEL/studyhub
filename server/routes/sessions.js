@@ -27,12 +27,12 @@ const toSession = (row) => ({
 export function sessionsRouter(db) {
   const router = Router()
 
-  router.post('/', (req, res) => {
+  router.post('/', async (req, res) => {
     const mode = requireString(req.body?.mode, 'mode', { max: 20 })
     if (!MODES.has(mode)) throw badRequest(`mode must be one of: ${[...MODES].join(', ')}`)
 
     const deckId = req.body?.deckId ? requireString(req.body.deckId, 'deckId', { max: 64 }) : null
-    if (deckId && !db.prepare('SELECT id FROM decks WHERE id = ?').get(deckId)) throw notFound('Deck not found')
+    if (deckId && !(await db.prepare('SELECT id FROM decks WHERE id = ?').get(deckId))) throw notFound('Deck not found')
 
     const rawAnswers = Array.isArray(req.body?.answers) ? req.body.answers.slice(0, 300) : []
     const summary = scoreSession(
@@ -53,7 +53,7 @@ export function sessionsRouter(db) {
       created_at: Date.now(),
     }
 
-    db.prepare(
+    await db.prepare(
       `INSERT INTO sessions (id, deck_id, mode, score, total, correct, accuracy, best_streak, duration_ms, created_at)
        VALUES (@id, @deck_id, @mode, @score, @total, @correct, @accuracy, @best_streak, @duration_ms, @created_at)`,
     ).run(session)

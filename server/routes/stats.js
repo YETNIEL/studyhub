@@ -10,21 +10,21 @@ const DAY_MS = 24 * 60 * 60 * 1000
 export function statsRouter(db) {
   const router = Router()
 
-  router.get('/', (_req, res) => {
+  router.get('/', async (_req, res) => {
     const now = Date.now()
     const startOfToday = new Date(now)
     startOfToday.setHours(0, 0, 0, 0)
 
-    const count = (sql, ...params) => db.prepare(sql).get(...params).n
+    const count = async (sql, ...params) => (await db.prepare(sql).get(...params)).n
 
-    const cards = count('SELECT COUNT(*) AS n FROM cards')
-    const due = count('SELECT COUNT(*) AS n FROM cards WHERE due_at <= ?', now)
-    const dueToday = count('SELECT COUNT(*) AS n FROM cards WHERE due_at < ?', startOfToday.getTime() + DAY_MS)
-    const learned = count('SELECT COUNT(*) AS n FROM cards WHERE reps >= 2')
-    const decks = count('SELECT COUNT(*) AS n FROM decks')
+    const cards = await count('SELECT COUNT(*) AS n FROM cards')
+    const due = await count('SELECT COUNT(*) AS n FROM cards WHERE due_at <= ?', now)
+    const dueToday = await count('SELECT COUNT(*) AS n FROM cards WHERE due_at < ?', startOfToday.getTime() + DAY_MS)
+    const learned = await count('SELECT COUNT(*) AS n FROM cards WHERE reps >= 2')
+    const decks = await count('SELECT COUNT(*) AS n FROM decks')
 
-    const reviewedAt = db.prepare('SELECT reviewed_at FROM reviews').all().map((row) => row.reviewed_at)
-    const sessions = db.prepare('SELECT score, accuracy, correct, total, duration_ms, created_at FROM sessions').all()
+    const reviewedAt = (await db.prepare('SELECT reviewed_at FROM reviews').all()).map((row) => row.reviewed_at)
+    const sessions = await db.prepare('SELECT score, accuracy, correct, total, duration_ms, created_at FROM sessions').all()
     const activityTimes = [...reviewedAt, ...sessions.map((row) => row.created_at)]
 
     const totalAnswered = sessions.reduce((sum, row) => sum + row.total, 0)

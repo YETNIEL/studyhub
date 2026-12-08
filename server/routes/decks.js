@@ -8,12 +8,12 @@ import { listCards } from '../lib/cards.js'
 import { notFound, optionalString, requireString } from '../lib/validate.js'
 
 /** Deck list with card count, due count and average mastery. */
-export function deckSummaries(db) {
+export async function deckSummaries(db) {
   const now = Date.now()
-  const decks = db
+  const decks = await db
     .prepare('SELECT id, title, description, course_code, created_at, updated_at FROM decks ORDER BY updated_at DESC')
     .all()
-  const cards = db.prepare('SELECT deck_id, ease, reps, lapses, due_at FROM cards').all()
+  const cards = await db.prepare('SELECT deck_id, ease, reps, lapses, due_at FROM cards').all()
 
   const stats = new Map()
   for (const card of cards) {
@@ -40,18 +40,18 @@ export function deckSummaries(db) {
   })
 }
 
-export function findDeck(db, id) {
-  return db.prepare('SELECT * FROM decks WHERE id = ?').get(id)
+export async function findDeck(db, id) {
+  return await db.prepare('SELECT * FROM decks WHERE id = ?').get(id)
 }
 
 export function decksRouter(db) {
   const router = Router()
 
-  router.get('/', (_req, res) => {
-    res.json({ decks: deckSummaries(db) })
+  router.get('/', async (_req, res) => {
+    res.json({ decks: await deckSummaries(db) })
   })
 
-  router.post('/', (req, res) => {
+  router.post('/', async (req, res) => {
     const title = requireString(req.body?.title, 'title', { max: 120 })
     const description = optionalString(req.body?.description, 'description', { max: 600 })
     const courseCode = optionalString(req.body?.courseCode, 'courseCode', { max: 24 })
@@ -64,14 +64,14 @@ export function decksRouter(db) {
       created_at: now,
       updated_at: now,
     }
-    db.prepare('INSERT INTO decks (id, title, description, course_code, created_at, updated_at) VALUES (@id, @title, @description, @course_code, @created_at, @updated_at)').run(deck)
+    await db.prepare('INSERT INTO decks (id, title, description, course_code, created_at, updated_at) VALUES (@id, @title, @description, @course_code, @created_at, @updated_at)').run(deck)
     res.status(201).json({ deck: { id: deck.id, title, description, courseCode, createdAt: now, updatedAt: now, cardCount: 0, dueCount: 0, mastery: 0 } })
   })
 
-  router.get('/:id', (req, res) => {
-    const deck = findDeck(db, req.params.id)
+  router.get('/:id', async (req, res) => {
+    const deck = await findDeck(db, req.params.id)
     if (!deck) throw notFound('Deck not found')
-    const cards = listCards(db, deck.id)
+    const cards = await listCards(db, deck.id)
     res.json({
       deck: {
         id: deck.id,
@@ -88,21 +88,27 @@ export function decksRouter(db) {
     })
   })
 
-  router.patch('/:id', (req, res) => {
-    const deck = findDeck(db, req.params.id)
+  router.patch('/:id', async (req, res) => {
+    const deck = await findDeck(db, req.params.id)
     if (!deck) throw notFound('Deck not found')
     const title = req.body?.title === undefined ? deck.title : requireString(req.body.title, 'title', { max: 120 })
     const description = req.body?.description === undefined ? deck.description : optionalString(req.body.description, 'description', { max: 600 })
     const courseCode = req.body?.courseCode === undefined ? deck.course_code : optionalString(req.body.courseCode, 'courseCode', { max: 24 })
     const updatedAt = Date.now()
-    db.prepare('UPDATE decks SET title = ?, description = ?, course_code = ?, updated_at = ? WHERE id = ?').run(title, description, courseCode, updatedAt, deck.id)
+    await db.prepare('UPDATE decks SET title = ?, description = ?, course_code = ?, updated_at = ? WHERE id = ?').run(title, description, courseCode, updatedAt, deck.id)
     res.json({ deck: { id: deck.id, title, description, courseCode, createdAt: deck.created_at, updatedAt } })
   })
 
-  router.delete('/:id', (req, res) => {
-    const deck = findDeck(db, req.params.id)
+  router.delete('/:id', async (req, res) => {
+    const deck = await findDeck(db, req.params.id)
     if (!deck) throw notFound('Deck not found')
-    db.prepare('DELETE FROM decks WHERE id = ?').run(deck.id)
+    // Turso does not guarantee foreign keys are enforced on every connection,
+    // so remove the deck's children explicitly; ON DELETE CASCADE covers the
+    // same rows on a local database, where this is a harmless no-op.
+    await db.prepare('DELETE FROM reviews WHERE card_id IN (SELECT id FROM cards WHERE deck_id = ?)').run(deck.id)
+    await db.prepare('DELETE FROM cards WHERE deck_id = ?').run(deck.id)
+    await db.prepare('UPDATE sessions SET deck_id = NULL WHERE deck_id = ?').run(deck.id)
+    await db.prepare('DELETE FROM decks WHERE id = ?').run(deck.id)
     res.status(204).end()
   })
 

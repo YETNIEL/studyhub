@@ -24,8 +24,8 @@ function parseTags(value) {
 export function cardsRouter(db) {
   const router = Router()
 
-  router.post('/decks/:deckId/cards', (req, res) => {
-    const deck = db.prepare('SELECT id FROM decks WHERE id = ?').get(req.params.deckId)
+  router.post('/decks/:deckId/cards', async (req, res) => {
+    const deck = await db.prepare('SELECT id FROM decks WHERE id = ?').get(req.params.deckId)
     if (!deck) throw notFound('Deck not found')
 
     const front = requireString(req.body?.front, 'front', { max: 2000 })
@@ -48,20 +48,22 @@ export function cardsRouter(db) {
       created_at: now,
     }
 
-    db.prepare(
+    await db.prepare(
       `INSERT INTO cards (id, deck_id, front, back, tags, ease, interval_days, reps, lapses, due_at, created_at)
        VALUES (@id, @deck_id, @front, @back, @tags, @ease, @interval_days, @reps, @lapses, @due_at, @created_at)`,
     ).run(card)
-    db.prepare('UPDATE decks SET updated_at = ? WHERE id = ?').run(now, deck.id)
+    await db.prepare('UPDATE decks SET updated_at = ? WHERE id = ?').run(now, deck.id)
 
-    res.status(201).json({ card: toCard(db.prepare('SELECT * FROM cards WHERE id = ?').get(card.id)) })
+    res.status(201).json({ card: toCard(await db.prepare('SELECT * FROM cards WHERE id = ?').get(card.id)) })
   })
 
-  router.delete('/cards/:id', (req, res) => {
-    const existing = db.prepare('SELECT id, deck_id FROM cards WHERE id = ?').get(req.params.id)
+  router.delete('/cards/:id', async (req, res) => {
+    const existing = await db.prepare('SELECT id, deck_id FROM cards WHERE id = ?').get(req.params.id)
     if (!existing) throw notFound('Card not found')
-    db.prepare('DELETE FROM cards WHERE id = ?').run(existing.id)
-    db.prepare('UPDATE decks SET updated_at = ? WHERE id = ?').run(Date.now(), existing.deck_id)
+    // See decks.js: do not rely on ON DELETE CASCADE on the hosted database.
+    await db.prepare('DELETE FROM reviews WHERE card_id = ?').run(existing.id)
+    await db.prepare('DELETE FROM cards WHERE id = ?').run(existing.id)
+    await db.prepare('UPDATE decks SET updated_at = ? WHERE id = ?').run(Date.now(), existing.deck_id)
     res.status(204).end()
   })
 
