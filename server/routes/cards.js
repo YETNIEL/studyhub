@@ -1,5 +1,5 @@
 /**
- * Card routes: adding cards to a deck and deleting them.
+ * Card routes: adding cards to a deck, editing and deleting them.
  * Mounted at /api so paths read /api/decks/:deckId/cards and /api/cards/:id.
  */
 import { Router } from 'express'
