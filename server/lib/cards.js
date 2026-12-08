@@ -26,8 +26,9 @@ export function toCard(row) {
 }
 
 /** Cards of one deck, in creation order. */
-export function listCards(db, deckId) {
-  return db.prepare('SELECT * FROM cards WHERE deck_id = ? ORDER BY created_at ASC').all(deckId).map(toCard)
+export async function listCards(db, deckId) {
+  const rows = await db.prepare('SELECT * FROM cards WHERE deck_id = ? ORDER BY created_at ASC').all(deckId)
+  return rows.map(toCard)
 }
 
 /** SRS state of a card row, in the shape shared/srs.js expects. */
