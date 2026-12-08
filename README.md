@@ -19,6 +19,25 @@ for everything except the AI tutor.
 No API key ever reaches the browser: the AI key is read from `.env` by the
 Express server only.
 
+## Deploy (Vercel + Turso)
+
+The app runs as one Vercel project: the Vite client is served as static
+files and the Express API runs as a serverless function (`api/index.js`).
+The database is Turso — hosted SQLite, so the same migrations and queries
+run locally and in production. A local SQLite file would not survive on
+Vercel (serverless filesystems are wiped between runs), which is why the
+database moved to Turso instead of a file.
+
+1. Create a free Turso database (`turso db create studyhub`) and get its URL
+   and auth token (`turso db show studyhub --url`, `turso db tokens create studyhub`).
+2. Import the repo into Vercel and set these environment variables:
+   `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` (AI is optional: `AI_API_KEY`,
+   `AI_BASE_URL`, `AI_MODEL` — without a key the tutor answers 503 and the
+   rest of the app works).
+3. Deploy. On first boot the sample decks are seeded (`SEED=false` starts empty).
+
+Local development is unchanged: `npm run dev` uses `server/data/studyhub.db`.
+
 ## Run it
 
 ```sh
