@@ -3,7 +3,8 @@
 A study app for software engineering students at an Ethiopian university.
 Spaced-repetition flashcards, multiple-choice quizzes, a GPA planner on the
 4.00 scale, and a code-practice editor — built mobile-first and working offline
-for everything except the AI tutor.
+for everything except the AI. You can also upload notes and let the AI turn
+them into flashcards or a quiz.
 
 ## Stack
 
@@ -14,29 +15,10 @@ for everything except the AI tutor.
 | Database | SQLite via `better-sqlite3`, one migration file |
 | Maths    | KaTeX (`$…$` inline, `$$…$$` display) |
 | Editor   | Monaco, practice page only |
-| Tests    | Vitest for the pure logic (scheduler, GPA, scoring, quiz, streaks) |
+| Tests    | Vitest for the pure logic (scheduler, GPA, scoring, quiz, streaks, card import) |
 
 No API key ever reaches the browser: the AI key is read from `.env` by the
 Express server only.
-
-## Deploy (Vercel + Turso)
-
-The app runs as one Vercel project: the Vite client is served as static
-files and the Express API runs as a serverless function (`api/index.js`).
-The database is Turso — hosted SQLite, so the same migrations and queries
-run locally and in production. A local SQLite file would not survive on
-Vercel (serverless filesystems are wiped between runs), which is why the
-database moved to Turso instead of a file.
-
-1. Create a free Turso database (`turso db create studyhub`) and get its URL
-   and auth token (`turso db show studyhub --url`, `turso db tokens create studyhub`).
-2. Import the repo into Vercel and set these environment variables:
-   `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` (AI is optional: `AI_API_KEY`,
-   `AI_BASE_URL`, `AI_MODEL` — without a key the tutor answers 503 and the
-   rest of the app works).
-3. Deploy. On first boot the sample decks are seeded (`SEED=false` starts empty).
-
-Local development is unchanged: `npm run dev` uses `server/data/studyhub.db`.
 
 ## Run it
 
@@ -49,7 +31,7 @@ npm run dev               # API on :3001, app on http://localhost:3000
 Other scripts:
 
 ```sh
-npm test          # Vitest (45 logic tests)
+npm test          # Vitest (58 logic tests)
 npm run typecheck # tsc --noEmit
 npm run build     # production build into dist/
 npm start         # Express serves dist/ + the API on :3001
@@ -68,6 +50,7 @@ shared/            pure logic, imported by BOTH server and client
   gpa.js           grade points, semester/cumulative GPA, standing
   scoring.js       quiz points (base + streak + speed), accuracy, grade
   quiz.js          seeded multiple-choice builder
+  generate.js      notes → prompt, and the parser for the model's answer
   streak.js        daily streaks and date keys
 
 server/
@@ -76,10 +59,10 @@ server/
   migrations/001_init.sql
   seed.js          sample decks
   ai/provider.js   THE only module that calls a model: generateAI()
-  routes/          decks, cards, study, sessions, stats, gpa, quiz, ai
+  routes/          decks, cards, study, sessions, stats, gpa, quiz, ai, generate
 
 src/
-  app/pages/       Today, Decks, Deck, Study, Quiz, GPA, Practice
+  app/pages/       Today, Decks, Deck, Import, Study, Quiz, GPA, Practice
   app/components/  ui primitives, shell, KaTeX renderer
   app/lib/         api client, offline outbox, formatting, monaco setup
 public/sw.js       service worker: shell + read caching
@@ -137,8 +120,17 @@ AI_BASE_URL=https://api.openai.com/v1
 AI_MODEL=gpt-4o-mini
 ```
 
-With no key, `POST /api/ai/explain` answers `503` with a clear message and the
-rest of the app works offline-first as usual.
+With no key, `POST /api/ai/explain` and `POST /api/generate` answer `503` with a
+clear message and the rest of the app works offline-first as usual.
+
+### Importing notes
+
+The Import page reads a plain-text file in the browser (`.txt`, `.md`, `.csv`),
+shows the text so it can be edited, then sends it to `POST /api/generate`. The
+server asks the model for card pairs, parses them with `shared/generate.js`
+(JSON first, then `Q:`/`A:` lines) and saves a new deck. A PDF is binary, so
+export it to text first. No file leaves the device until a generate button is
+pressed.
 
 ## API
 
@@ -163,6 +155,7 @@ status.
 | DELETE | `/gpa/semesters/:id` | remove a semester |
 | GET | `/ai/status` | `{ configured, model }` |
 | POST | `/ai/explain` | `{ question, cardId? }` → `{ text, model }` |
+| POST | `/generate` | `{ text, mode, title?, count? }` → new deck + cards |
 
 ## Build phases
 
@@ -182,3 +175,5 @@ status.
 - Offline caching registers from production builds (`npm run build`), not the
   Vite dev server.
 - The AI tutor is only as good as the configured model, and needs a network.
+- File import reads plain text only; PDF and Word files must be exported to
+  text first.
