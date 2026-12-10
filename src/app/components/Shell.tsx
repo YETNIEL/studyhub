@@ -3,13 +3,14 @@
  * mobile. Also surfaces offline state and the pending-sync count.
  */
 import { NavLink, Outlet } from 'react-router'
-import { BookOpen, Calculator, CloudOff, Code2, LayoutDashboard, WifiOff } from 'lucide-react'
+import { BookOpen, Calculator, CloudOff, Code2, FileUp, LayoutDashboard, WifiOff } from 'lucide-react'
 import { useOutboxSync, useOnline } from '../lib/offline'
 import { useToast } from './ui'
 
 const NAV = [
   { to: '/', label: 'Today', icon: LayoutDashboard, end: true },
   { to: '/decks', label: 'Decks', icon: BookOpen, end: false },
+  { to: '/import', label: 'Import', icon: FileUp, end: false },
   { to: '/gpa', label: 'GPA', icon: Calculator, end: false },
   { to: '/code', label: 'Practice', icon: Code2, end: false },
 ]
@@ -83,7 +84,7 @@ export function Shell() {
       </main>
 
       <nav
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
         aria-label="Main"
       >
         {NAV.map(({ to, label, icon: Icon, end }) => (
