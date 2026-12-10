@@ -99,6 +99,14 @@ export interface QuizQuestion {
   answerIndex: number
 }
 
+export interface GenerateInput {
+  text: string
+  mode: 'flashcards' | 'quiz'
+  title?: string
+  courseCode?: string
+  count?: number
+}
+
 export interface AiStatus {
   configured: boolean
   model: string | null
@@ -207,5 +215,9 @@ export const api = {
 
   ai: {
     explain: (body: { question: string; cardId?: string }) => post<{ text: string; model: string }>('/api/ai/explain', body),
+  },
+
+  generate: {
+    fromText: (body: GenerateInput) => post<{ deck: Deck; cards: Card[] }>('/api/generate', body),
   },
 }
