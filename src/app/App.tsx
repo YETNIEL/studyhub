@@ -8,6 +8,7 @@ import { Dashboard } from './pages/Dashboard'
 import { DeckDetail } from './pages/DeckDetail'
 import { Decks } from './pages/Decks'
 import { Gpa } from './pages/Gpa'
+import { Import } from './pages/Import'
 import { Quiz } from './pages/Quiz'
 import { Study } from './pages/Study'
 
@@ -30,6 +31,7 @@ export function App() {
               <Route index element={<Dashboard />} />
               <Route path="decks" element={<Decks />} />
               <Route path="decks/:id" element={<DeckDetail />} />
+              <Route path="import" element={<Import />} />
               <Route path="gpa" element={<Gpa />} />
               <Route
                 path="code"
