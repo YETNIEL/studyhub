@@ -4,7 +4,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
-import { BookOpen, Plus, Trash2 } from 'lucide-react'
+import { BookOpen, FileUp, Plus, Trash2 } from 'lucide-react'
 
 import { api } from '../lib/api'
 import { percent } from '../lib/format'
@@ -50,9 +50,16 @@ export function Decks() {
         title="Decks"
         subtitle="One deck per course or topic. Cards can hold maths with $…$."
         actions={
-          <Button variant="primary" onClick={() => setOpen(true)}>
-            <Plus /> New deck
-          </Button>
+          <>
+            <Link to="/import">
+              <Button>
+                <FileUp /> Import file
+              </Button>
+            </Link>
+            <Button variant="primary" onClick={() => setOpen(true)}>
+              <Plus /> New deck
+            </Button>
+          </>
         }
       />
 
